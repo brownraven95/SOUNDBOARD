@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Soundboard</title>
+<style>
+    body {
+        font-family: Arial;
+        background: #f5f5f5;
+        padding: 20px;
+    }
+    h2 { margin-top: 30px; }
+    .controls {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 20px;
+        align-items: center;
+    }
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 15px;
+    }
+    .soundbtn {
+        background: white;
+        padding: 18px;
+        border-radius: 10px;
+        text-align: center;
+        cursor: pointer;
+        border: 2px solid #ddd;
+        position: relative;
+    }
+    .soundbtn:hover {
+        background: #efefef;
+    }
+    .favbtn {
+        position: absolute;
+        top: 5px;
+        right: 8px;
+        cursor: pointer;
+        font-size: 20px;
+        color: #777;
+    }
+    .favbtn.active {
+        color: gold;
+    }
+</style>
+</head>
+<body>
+
+<h1>🎵 Soundboard</h1>
+
+<div class="controls">
+    <label>Volume:
+        <input type="range" id="volume" min="0" max="1" step="0.01" value="1">
+    </label>
+
+    <label><input type="checkbox" id="mute"> Mute</label>
+    <label><input type="checkbox" id="loop"> Loop</label>
+    <label><input type="checkbox" id="hover"> Play on Hover</label>
+
+    <select id="filter">
+        <option value="all">All</option>
+        <option value="animals">Animals</option>
+        <option value="funny">Funny</option>
+        <option value="custom">Custom</option>
+    </select>
+
+    <input type="file" id="upload" accept="audio/*">
+</div>
+
+<h2>⭐ Favorites</h2>
+<div id="favorites" class="grid"></div>
+
+<h2>All Sounds</h2>
+<div id="soundGrid" class="grid"></div>
+
+<script>
+let sounds = [
+    { name: "Dog", src: "Barking-dog-3(chosic.com).mp3", cat: "animals" },
+    { name: "Clap", src: "tr808-clap-241405.mp3", cat: "funny" },
+    { name: "Pop", src: "https://www.fesliyanstudios.com/play-mp3/2834", cat: "funny" },
+    { name: "Laugh", src: "90s-sitcom-laugh-track-353985.mp3", cat: "funny" }
+];
+
+
+let customSounds = JSON.parse(localStorage.getItem("customSounds") || "[]");
+sounds.push(...customSounds);
+
+
+let favorites = JSON.parse(localStorage.getItem("favorites") || "[]");
+function deleteSound(name) {
+   
+    sounds = sounds.filter(s => s.name !== name);
+
+
+    customSounds = customSounds.filter(s => s.name !== name);
+
+   
+    localStorage.setItem("customSounds", JSON.stringify(customSounds));
+
+    favorites = favorites.filter(f => f !== name);
+    localStorage.setItem("favorites", JSON.stringify(favorites));
+
+    render();
+}
+
+function render() {
+    const grid = document.getElementById("soundGrid");
+    const favGrid = document.getElementById("favorites");
+    grid.innerHTML = "";
+    favGrid.innerHTML = "";
+
+    let filter = document.getElementById("filter").value;
+
+    sounds.forEach((s, index) => {
+        if (filter !== "all" && s.cat !== filter) return;
+
+        let div = document.createElement("div");
+        div.className = "soundbtn";
+        div.innerHTML = `
+            <div class="favbtn ${favorites.includes(s.name) ? "active" : ""}"
+                 data-name="${s.name}">★</div>
+                  <div class="delbtn" data-name="${s.name}" style="position:absolute; top:5px; left:8px;
+        cursor:pointer; font-size:20px; color:#d33;">❌</div>
+            ${s.name}
+        `;
+
+        const audio = new Audio(s.src);
+
+        // volume sync
+        audio.volume = document.getElementById("volume").value;
+
+        div.onclick = () => {
+            if (document.getElementById("hover").checked) return;
+            playSound(audio);
+        };
+
+        div.onmouseenter = () => {
+            if (document.getElementById("hover").checked) playSound(audio);
+        };
+
+       
+        div.querySelector(".favbtn").onclick = (e) => {
+            e.stopPropagation();
+            toggleFavorite(s.name);
+        };
+let del = div.querySelector(".delbtn");
+if (s.cat === "custom") {
+    del.onclick = (e) => {
+        e.stopPropagation();
+        deleteSound(s.name);
+    };
+} else {
+    del.style.display = "none";  // hide delete button for built-in sounds
+}
+
+
+        if (favorites.includes(s.name)) favGrid.appendChild(div);
+        else grid.appendChild(div);
+    });
+}
+
+function playSound(audio) {
+    audio.loop = document.getElementById("loop").checked;
+    audio.volume = document.getElementById("mute").checked
+        ? 0 : document.getElementById("volume").value;
+    audio.currentTime = 0;
+    audio.play();
+}
+
+function toggleFavorite(name) {
+    if (favorites.includes(name))
+        favorites = favorites.filter(n => n !== name);
+    else
+        favorites.push(name);
+
+    localStorage.setItem("favorites", JSON.stringify(favorites));
+    render();
+}
+
+document.getElementById("volume").oninput = () => render();
+document.getElementById("mute").onchange = () => render();
+document.getElementById("filter").onchange = () => render();
+
+document.getElementById("upload").onchange = function (e) {
+    let file = e.target.files[0];
+    if (!file) return;
+
+    let reader = new FileReader();
+
+    reader.onload = function (ev) {
+        let base64 = ev.target.result;
+
+        let newSound = {
+            name: file.name.replace(".mp3", ""),
+            src: base64,
+            cat: "custom"
+        };
+
+        sounds.push(newSound);
+        customSounds.push(newSound);
+        localStorage.setItem("customSounds", JSON.stringify(customSounds));
+
+        render();
+    };
+
+    reader.readAsDataURL(file);
+};
+render();
+</script>
+
+</body>
+</html>
